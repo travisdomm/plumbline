@@ -13,3 +13,4 @@
 | DEC-009 | 2026-12-16 | Build the exercise layer in-house on free pose models; no SDK licence | **Proposed** | SDK vendors are fragile; per-user fees scale against us |
 | DEC-010 | | First target segment: home-gym lifters vs commercial-gym lifters | **OPEN** | Home is easier (space, bystanders); commercial is larger |
 | DEC-011 | 2026-12-16 | Positioning: reads the bar and the body, says what it could not see, gives the same answer twice | **Approved 2026-12-16** | Owner approval after Phase 0 review |
+| DEC-012 | | How to get a Mac build path (owner's computer is Windows): buy or borrow a Mac, rent a cloud Mac, or build through GitHub Actions macOS runners to TestFlight | **OPEN** | iOS apps can only be built with Xcode on macOS; an Apple Developer account ($99/yr) is also required for TestFlight |

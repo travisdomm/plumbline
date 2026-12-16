@@ -18,3 +18,4 @@ L = likelihood, I = impact (1-5). Score = L x I.
 | RISK-012 | Audio cue distracts a lifter under heavy load | 2 | 5 | 10 | HF-006: no mid-rep corrections on heavy sets | HF |
 | RISK-013 | Research figures used here are wrong (sources unreachable, prices conflicting) | 3 | 3 | 9 | Evidence-gap list; verify before any pricing or pitch use | Research |
 | RISK-014 | Consumers will not pay enough: ceiling ~$60-120/yr, no category winner in 7 years | 4 | 4 | 16 | Low cost base (no backend); coach tier as second line; test pricing in beta | Product |
+| RISK-015 | No Mac available: camera and pose work cannot be built or run on Windows | 5 | 5 | 25 | DEC-012; keep all logic in framework-free MotionCore so it is testable anywhere | Owner |
