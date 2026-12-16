@@ -1,0 +1,16 @@
+{
+  "durationSeconds" : 1.9666666666666666,
+  "file" : "selftest.mp4",
+  "frames" : 60,
+  "framesTracked" : 0,
+  "framesWithPerson" : 0,
+  "height" : 480,
+  "note" : "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres.",
+  "reps" : [
+
+  ],
+  "repsWithTrackingLost" : 0,
+  "timeUnderTension" : 0,
+  "visionErrorFrames" : 0,
+  "width" : 640
+}
