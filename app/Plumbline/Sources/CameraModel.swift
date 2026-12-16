@@ -1,7 +1,7 @@
 import AVFoundation
 import MotionCore
+import PoseKit
 import SwiftUI
-import Vision
 
 /// Phase 2 spike: camera -> Apple Vision 2D body pose -> MotionCore rep detector.
 /// Nothing is recorded or stored; frames are analysed and dropped.
@@ -15,25 +15,10 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
     let session = AVCaptureSession()
 
-    /// Joints below this confidence are treated as not seen.
-    static let minConfidence = 0.3
-
     private let queue = DispatchQueue(label: "plumbline.camera")
     private let output = AVCaptureVideoDataOutput()
-    private let request = VNDetectHumanBodyPoseRequest()
-    private var detector = CameraModel.makeDetector()
-
-    /// Hip height in normalised image units, standing start. Placeholder
-    /// thresholds: they assume the body fills most of the frame (VAL-003).
-    private static func makeDetector() -> RepDetector {
-        RepDetector(config: .init(
-            start: .top,
-            departThreshold: 0.04,
-            returnThreshold: 0.02,
-            minRangeOfMotion: 0.10,
-            pauseBand: 0.01
-        ))
-    }
+    private let provider = VisionPoseProvider()
+    private var detector = RepDetector(config: HipSignal.squatConfig)
 
     func start() {
         AVCaptureDevice.requestAccess(for: .video) { granted in
@@ -55,7 +40,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
     func resetSet() {
         queue.async {
-            self.detector = CameraModel.makeDetector()
+            self.detector = RepDetector(config: HipSignal.squatConfig)
             DispatchQueue.main.async { self.reps = [] }
         }
     }
@@ -94,23 +79,9 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         let size = CGSize(width: CVPixelBufferGetWidth(pixelBuffer), height: CVPixelBufferGetHeight(pixelBuffer))
 
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
-        try? handler.perform([request])
-
-        var joints: [MotionCore.Joint: Keypoint] = [:]
-        if let observation = request.results?.first,
-           let points = try? observation.recognizedPoints(.all) {
-            for (name, joint) in CameraModel.jointMap {
-                if let point = points[name] {
-                    joints[joint] = Keypoint(x: Double(point.location.x), y: Double(point.location.y), confidence: Double(point.confidence))
-                }
-            }
-        }
-        let pose = PoseFrame(time: time, joints: joints)
-
-        // Rep signal: mean height of the hips that pass the confidence gate.
-        let hips = [MotionCore.Joint.leftHip, .rightHip].compactMap { pose.joint($0, minConfidence: CameraModel.minConfidence) }
-        let hipHeight = hips.isEmpty ? nil : hips.reduce(0) { $0 + $1.y } / Double(hips.count)
+        // Same provider and signal as the clip analyzer, so both count identically.
+        let pose = (try? provider.pose(in: pixelBuffer, time: time)) ?? PoseFrame(time: time, joints: [:])
+        let hipHeight = HipSignal.height(in: pose)
         detector.add(time: time, height: hipHeight)
         let reps = detector.reps
 
@@ -121,15 +92,4 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             if reps.count != self.reps.count { self.reps = reps }
         }
     }
-
-    /// Body joints only. Face and hand landmarks are never read (REQ-N-007).
-    private static let jointMap: [VNHumanBodyPoseObservation.JointName: MotionCore.Joint] = [
-        .neck: .neck, .root: .root,
-        .leftShoulder: .leftShoulder, .rightShoulder: .rightShoulder,
-        .leftElbow: .leftElbow, .rightElbow: .rightElbow,
-        .leftWrist: .leftWrist, .rightWrist: .rightWrist,
-        .leftHip: .leftHip, .rightHip: .rightHip,
-        .leftKnee: .leftKnee, .rightKnee: .rightKnee,
-        .leftAnkle: .leftAnkle, .rightAnkle: .rightAnkle,
-    ]
 }

@@ -37,3 +37,11 @@ jobs:
             -project Plumbline.xcodeproj -scheme Plumbline \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
+      - name: Clip analyzer self-test (proves Vision runs on this runner)
+        working-directory: app/ClipAnalyzer
+        run: swift run -c release ClipAnalyzer --selftest "$RUNNER_TEMP/selftest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selftest
+          path: ${{ runner.temp }}/selftest
+          retention-days: 3

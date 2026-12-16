@@ -139,4 +139,13 @@ final class MotionCoreTests: XCTestCase {
             guard case .notAssessed = result.status else { return XCTFail("expected notAssessed, got \(result.status)") }
         }
     }
+
+    func testHipSignalGatesOnConfidence() {
+        let seen = PoseFrame(time: 0, joints: [
+            .leftHip: Keypoint(x: 0.4, y: 0.50, confidence: 0.9),
+            .rightHip: Keypoint(x: 0.5, y: 0.54, confidence: 0.1),
+        ])
+        XCTAssertEqual(HipSignal.height(in: seen) ?? 0, 0.50, accuracy: 1e-9)
+        XCTAssertNil(HipSignal.height(in: PoseFrame(time: 0, joints: [:])))
+    }
 }

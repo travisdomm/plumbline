@@ -8,6 +8,8 @@ options:
 packages:
   MotionCore:
     path: ../MotionCore
+  PoseKit:
+    path: ../PoseKit
 targets:
   Plumbline:
     type: application
@@ -15,6 +17,7 @@ targets:
     sources: [Sources]
     dependencies:
       - package: MotionCore
+      - package: PoseKit
     settings:
       base:
         SWIFT_VERSION: "5.0"

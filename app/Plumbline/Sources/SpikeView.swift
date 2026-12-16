@@ -1,5 +1,6 @@
 import AVFoundation
 import MotionCore
+import PoseKit
 import SwiftUI
 
 struct SpikeView: View {
@@ -74,15 +75,6 @@ struct SkeletonOverlay: View {
     let frame: PoseFrame?
     let imageSize: CGSize
 
-    private static let bones: [(MotionCore.Joint, MotionCore.Joint)] = [
-        (.neck, .leftShoulder), (.neck, .rightShoulder),
-        (.leftShoulder, .leftElbow), (.leftElbow, .leftWrist),
-        (.rightShoulder, .rightElbow), (.rightElbow, .rightWrist),
-        (.neck, .root), (.root, .leftHip), (.root, .rightHip),
-        (.leftHip, .leftKnee), (.leftKnee, .leftAnkle),
-        (.rightHip, .rightKnee), (.rightKnee, .rightAnkle),
-    ]
-
     var body: some View {
         Canvas { context, size in
             guard let frame, imageSize.width > 0, imageSize.height > 0 else { return }
@@ -91,11 +83,11 @@ struct SkeletonOverlay: View {
             let offsetX = (size.width - imageSize.width * scale) / 2
             let offsetY = (size.height - imageSize.height * scale) / 2
             func point(_ joint: MotionCore.Joint) -> CGPoint? {
-                guard let k = frame.joint(joint, minConfidence: CameraModel.minConfidence) else { return nil }
+                guard let k = frame.joint(joint, minConfidence: HipSignal.minConfidence) else { return nil }
                 // Vision's origin is bottom-left; the screen's is top-left.
                 return CGPoint(x: offsetX + k.x * imageSize.width * scale, y: offsetY + (1 - k.y) * imageSize.height * scale)
             }
-            for (a, b) in SkeletonOverlay.bones {
+            for (a, b) in skeletonBones {
                 guard let start = point(a), let end = point(b) else { continue }
                 var path = Path()
                 path.move(to: start)
