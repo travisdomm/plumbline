@@ -1,0 +1,28 @@
+# XcodeGen spec. The .xcodeproj is generated in CI (and locally with
+# `xcodegen generate`) and is not committed.
+name: Plumbline
+options:
+  bundleIdPrefix: com.plumbline
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  MotionCore:
+    path: ../MotionCore
+targets:
+  Plumbline:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: MotionCore
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.plumbline.spike
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "The camera tracks your body position to count reps and time each lift. Video is processed on this iPhone and is not uploaded."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
