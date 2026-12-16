@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Plumbline spike - screen mockups</title>
+<style>
+  body{margin:0;background:#f3f1ec;font-family:-apple-system,"SF Pro Rounded","Helvetica Neue",Arial,sans-serif;color:#1b1b1b}
+  .wrap{padding:36px 40px 40px;width:1340px}
+  h1{font-size:26px;margin:0 0 6px}
+  .note{font-size:16px;color:#7a2e12;background:#fde9dd;border:1px solid #f1bfa6;padding:10px 14px;border-radius:10px;margin:10px 0 28px;line-height:1.4}
+  .row{display:flex;gap:40px}
+  .col{width:390px}
+  .cap{font-size:17px;font-weight:700;margin:16px 0 4px}
+  .sub{font-size:14.5px;color:#555;line-height:1.4}
+  .phone{width:390px;height:844px;border-radius:46px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #111,0 18px 40px rgba(0,0,0,.3);background:#000}
+  .bg{position:absolute;inset:0;background:linear-gradient(#5d6166 0,#6e7277 58%,#3a3c40 58%,#2c2e31 100%)}
+  .rack{position:absolute;left:70px;top:150px;width:10px;height:470px;background:#26282b}
+  .rack.r{left:300px}
+  .ui{position:absolute;inset:0;padding:62px 16px 34px;display:flex;flex-direction:column;align-items:center}
+  .top{display:flex;justify-content:space-between;align-items:center;width:100%}
+  .pill{background:rgba(0,0,0,.6);border-radius:999px;padding:10px 14px;font-size:17px;display:flex;gap:8px;align-items:center}
+  .flip{width:60px;height:60px;border-radius:50%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+  .sp{flex:1}
+  .count{font-size:220px;font-weight:900;color:#fff;line-height:.95;text-shadow:0 0 16px rgba(0,0,0,.55);letter-spacing:-4px}
+  .tempo{background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:10px 14px;font-size:19px;font-variant-numeric:tabular-nums;margin-top:6px}
+  .tut{color:#fff;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+  .reset{width:100%;height:60px;border-radius:16px;background:rgba(0,0,0,.6);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:16px}
+  .denied{position:absolute;left:32px;right:32px;top:360px;background:rgba(0,0,0,.8);color:#fff;border-radius:16px;padding:16px;text-align:center;font-size:17px;line-height:1.35}
+  svg{position:absolute;inset:0}
+</style></head><body><div class="wrap">
+<h1>Plumbline spike build: what the screen is coded to show</h1>
+<div class="note"><b>These are mockups drawn from the app's code, not screenshots from an iPhone.</b> The app has never run on a device. The person and gym are placeholder artwork standing in for the live camera picture; skeleton alignment and rep counting on real video are untested.</div>
+<div class="row">
+
+<div class="col"><div class="phone"><div class="bg"></div><div class="rack"></div><div class="rack r"></div>
+<div class="ui"><div class="top"><div class="pill" style="color:#ffd60a">&#9673; Step into frame</div><div class="flip"><svg style="position:static" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></div></div>
+<div class="sp"></div><div class="count">0</div><div class="reset">Reset set</div></div></div>
+<div class="cap">1. Waiting</div><div class="sub">Camera is live, nobody detected. Yellow status, count at zero. No setup guidance exists yet.</div></div>
+
+<div class="col"><div class="phone"><div class="bg"></div><div class="rack"></div><div class="rack r"></div>
+<svg viewBox="0 0 390 844">
+  <!-- placeholder person, side view, bodyweight squat -->
+  <g stroke="#17181a" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <circle cx="216" cy="248" r="25" fill="#17181a" stroke="none"/>
+    <path d="M204 290 L165 430" stroke-width="50"/>
+    <path d="M165 430 L246 456" stroke-width="40"/>
+    <path d="M246 456 L216 590" stroke-width="30"/>
+    <path d="M216 592 L256 600" stroke-width="20"/>
+    <path d="M206 296 L238 338 L274 304" stroke-width="20"/>
+  </g>
+  <!-- skeleton overlay as the app draws it: green 4pt bones, white 10pt joints -->
+  <g stroke="#34c759" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M204 288 L200 294 M204 288 L209 291"/>
+    <path d="M200 294 L234 340 L270 306"/><path d="M209 291 L241 335 L277 301"/>
+    <path d="M204 288 L165 430 M165 430 L160 433 M165 430 L171 427"/>
+    <path d="M160 433 L243 459 L213 590"/><path d="M171 427 L250 452 L220 587"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="204" cy="288" r="5"/><circle cx="200" cy="294" r="5"/><circle cx="209" cy="291" r="5"/>
+    <circle cx="234" cy="340" r="5"/><circle cx="241" cy="335" r="5"/><circle cx="270" cy="306" r="5"/><circle cx="277" cy="301" r="5"/>
+    <circle cx="165" cy="430" r="5"/><circle cx="160" cy="433" r="5"/><circle cx="171" cy="427" r="5"/>
+    <circle cx="243" cy="459" r="5"/><circle cx="250" cy="452" r="5"/><circle cx="213" cy="590" r="5"/><circle cx="220" cy="587" r="5"/>
+  </g>
+</svg>
+<div class="ui"><div class="top"><div class="pill" style="color:#34c759">&#9679; Tracking</div><div class="flip"><svg style="position:static" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></div></div>
+<div class="sp"></div><div class="count">3</div><div class="tempo">down 2.1s &nbsp;·&nbsp; hold 0.4s &nbsp;·&nbsp; up 1.2s</div><div class="tut">time under tension 11.3s</div><div class="reset">Reset set</div></div></div>
+<div class="cap">2. Mid-set</div><div class="sub">Green skeleton over the live picture, large rep count, timing of the last rep, running time under tension. Numbers are examples. <b>Design flaw visible here:</b> the count covers the lifter's lower legs.</div></div>
+
+<div class="col"><div class="phone"><div class="bg" style="background:#000"></div>
+<div class="ui"><div class="top"><div class="pill" style="color:#ffd60a">&#9673; Step into frame</div><div class="flip"><svg style="position:static" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg></div></div>
+<div class="sp"></div><div class="count">0</div><div class="reset">Reset set</div></div>
+<div class="denied">Camera access is off. Turn it on in Settings to track your lifts.</div></div>
+<div class="cap">3. Camera permission refused</div><div class="sub">Black screen with one plain message.</div></div>
+
+</div></div></body></html>
