@@ -6,11 +6,11 @@ struct SpikeView: View {
     @StateObject private var camera = CameraModel()
 
     var body: some View {
-        ZStack {
-            CameraPreview(session: camera.session).ignoresSafeArea()
-            SkeletonOverlay(frame: camera.frame, imageSize: camera.imageSize).ignoresSafeArea()
-
-            VStack {
+        VStack(spacing: 0) {
+            // Camera picture with the skeleton. Nothing else is drawn over the lifter.
+            ZStack(alignment: .top) {
+                CameraPreview(session: camera.session)
+                SkeletonOverlay(frame: camera.frame, imageSize: camera.imageSize)
                 HStack {
                     Label(camera.isTracking ? "Tracking" : "Step into frame", systemImage: camera.isTracking ? "figure.stand" : "eye.slash")
                         .padding(10)
@@ -23,40 +23,46 @@ struct SpikeView: View {
                     .background(.black.opacity(0.6), in: Circle())
                     .foregroundStyle(.white)
                 }
-                Spacer()
-                // HF-003: one large number readable from across the room.
-                Text("\(camera.reps.count)")
-                    .font(.system(size: 220, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(radius: 8)
-                    .minimumScaleFactor(0.5)
-                if let last = camera.reps.last {
-                    Text(String(format: "down %.1fs  ·  hold %.1fs  ·  up %.1fs", last.eccentric, last.pause, last.concentric))
-                        .font(.title3.monospacedDigit())
-                        .padding(10)
-                        .background(.black.opacity(0.6), in: Capsule())
+                .padding()
+                if camera.cameraDenied {
+                    Text("Camera access is off. Turn it on in Settings to track your lifts.")
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(.white)
-                    Text(String(format: "time under tension %.1fs", SetSummary(reps: camera.reps).timeUnderTension))
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(.white)
+                        .padding()
+                        .frame(maxHeight: .infinity)
                 }
-                Button("Reset set") { camera.resetSet() }
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
-                    .foregroundStyle(.white)
-                    .padding(.top, 8)
             }
-            .padding()
+            .clipped()
 
-            if camera.cameraDenied {
-                Text("Camera access is off. Turn it on in Settings to track your lifts.")
-                    .multilineTextAlignment(.center)
-                    .padding()
-                    .background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 16))
-                    .foregroundStyle(.white)
-                    .padding()
+            // Readout panel below the picture. HF-003: one large number readable from across the room.
+            HStack(alignment: .center, spacing: 16) {
+                Text("\(camera.reps.count)")
+                    .font(.system(size: 130, weight: .heavy, design: .rounded))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .frame(minWidth: 110)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let last = camera.reps.last {
+                        Text(String(format: "down %.1fs", last.eccentric))
+                        Text(String(format: "hold %.1fs", last.pause))
+                        Text(String(format: "up %.1fs", last.concentric))
+                        Text(String(format: "under tension %.1fs", SetSummary(reps: camera.reps).timeUnderTension))
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(.gray)
+                    } else {
+                        Text("reps").foregroundStyle(.gray)
+                    }
+                }
+                .font(.title3.monospacedDigit())
+                Spacer()
+                Button("Reset") { camera.resetSet() }
+                    .font(.title3.bold())
+                    .frame(width: 96, height: 60)
+                    .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
             }
+            .foregroundStyle(.white)
+            .padding(.horizontal)
+            .frame(height: 170)
         }
         .background(.black)
         .onAppear { camera.start() }
