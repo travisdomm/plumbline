@@ -1,0 +1,35 @@
+name: Analyze clip
+
+# Push a branch named clip/<anything> containing video files under clips/.
+# The results (annotated video, report, hip trace) are committed back to
+# results/ on that same branch. Delete the branch when done.
+on:
+  push:
+    branches: ["clip/**"]
+    paths: ["clips/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analyze
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          shopt -s nullglob nocaseglob
+          swift build -c release --package-path app/ClipAnalyzer
+          BIN="$(swift build -c release --package-path app/ClipAnalyzer --show-bin-path)/ClipAnalyzer"
+          for f in clips/*.mov clips/*.mp4 clips/*.m4v; do
+            "$BIN" "$f" results | tee -a results/summary.txt
+          done
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "Add analysis results"
+          git push
