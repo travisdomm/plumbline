@@ -10,7 +10,7 @@ feedback for strength training.
 
 | Phase | Gate | State |
 |---|---|---|
-| 0. Market research | Competitor scan, flows, top-10 selection | done, awaiting review |
+| 0. Market research | Competitor scan, flows, top-10 selection | done, positioning approved |
 | 1. Product definition | PRD + requirements baselined | drafted, awaiting review |
 | 2. Technical spike | Pose accuracy validated on device | not started |
 | 3. MVP build | TestFlight | not started |

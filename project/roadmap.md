@@ -4,7 +4,7 @@ No dates are committed until Phase 2 measurements exist.
 
 | Phase | Work | Exit gate | Status |
 |---|---|---|---|
-| 0 Research | Competitor scan, flows, top-ten, synthesis | Owner accepts positioning | **done 2026-12-16, awaiting review** |
+| 0 Research | Competitor scan, flows, top-ten, synthesis | Owner accepts positioning | **done; positioning approved 2026-12-16** |
 | 1 Definition | PRD, requirements, HF rules, architecture, validation plan | Owner approves PRD v1.0; open DEC items closed | **drafted, awaiting review** |
 | 2 Technical spike | Capture + Vision 2D + plate tracking prototype; clip library; VAL-001..005 | Measured accuracy supports the MVP check list; device floor chosen | not started; **needs a Mac with Xcode and an iPhone** |
 | 3 MVP build | 4 lifts + bench metrics, guided setup, audio, set log | VAL-003, 006, 007, 010 pass | not started |
