@@ -42,3 +42,21 @@ TestFlight. It is not written yet because it cannot be tested without the secret
   way is slow; a Mac would be faster if one becomes available.
 - Nothing here can run the camera. The simulator has none. Tracking quality is
   only knowable on a real iPhone.
+
+## Testing tracking on a filmed clip (no Apple account needed)
+`app/ClipAnalyzer` runs a video file through the same `PoseKit` pose provider
+and `MotionCore` rep detector as the iPhone app.
+
+1. Put the clip in `clips/` on a branch named `clip/<anything>` and push it.
+2. `.github/workflows/analyze-clip.yml` runs on a macOS runner and commits
+   `results/` back to that branch: an annotated video, a JSON report, a
+   hip-height trace (CSV) and a text summary.
+3. Delete the branch on GitHub afterwards. The clip never touches `main`.
+
+Verified 2026-12-16 with a generated test-pattern clip: the loop runs end to
+end and Apple Vision executes on the runner without errors. **Not yet
+verified:** that Vision detects a real person on the runner, since no real
+footage has been analysed.
+
+What this can and cannot show: it tests skeleton quality and rep counting on
+real footage. It says nothing about speed, heat, battery or setup on a phone.
