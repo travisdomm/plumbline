@@ -3,7 +3,8 @@
 | Module | State |
 |---|---|
 | `MotionCore` | Started. Pure Swift, no Apple frameworks: rep detection, tempo, time under tension, velocity loss, geometry, three-state checks. 11 unit tests pass on Linux (Swift 6.0.3). Thresholds are placeholders until tuned on real clips (VAL-003). |
-| `PoseKit`, `BarKit`, `CaptureKit`, `CoachKit`, `Store`, `App` | Not started. Need Xcode on a Mac and a physical iPhone. |
+| `Plumbline` (spike app) | Camera -> Apple Vision 2D body pose -> MotionCore; skeleton overlay and live rep count. Compiles in CI for the simulator. **Never run on a device**: overlay alignment, camera rotation and rep thresholds are unverified. |
+| `PoseKit`, `BarKit`, `CaptureKit`, `CoachKit`, `Store` | Not started. The spike keeps capture and pose in one file until the approach is proven on a phone. |
 
 Run the tests:
 
@@ -11,5 +12,4 @@ Run the tests:
 cd app/MotionCore && swift test
 ```
 
-`MotionCore` has only been exercised on synthetic motion traces. It has not
-seen a real camera frame yet. Module layout: `../engineering/architecture.md`.
+Build and delivery: `../engineering/build-and-release.md`. Module layout: `../engineering/architecture.md`.
