@@ -12,13 +12,15 @@ concurrency:
 
 jobs:
   motioncore:
-    name: MotionCore tests (Linux)
+    name: MotionCore and BarKit tests (Linux)
     runs-on: ubuntu-latest
     container: swift:6.0
     steps:
       - uses: actions/checkout@v4
       - run: swift test
         working-directory: app/MotionCore
+      - run: swift test
+        working-directory: app/BarKit
 
   ios:
     name: iOS app build (simulator, unsigned)
