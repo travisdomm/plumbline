@@ -8,22 +8,14 @@
   "file" : "squat-demo.mp4",
   "frames" : 213,
   "framesBothHands" : 213,
+  "framesSideOn" : 0,
   "framesTracked" : 213,
   "framesWithPerson" : 213,
-  "framesWithPlate" : 100,
+  "framesWithPlate" : 0,
   "height" : 720,
   "lift" : "squat",
-  "meanConcentricVelocity" : [
-    1.3604852496265567,
-    1.245695942239078
-  ],
-  "metresPerPictureHeight" : 3.145357944513734,
   "note" : "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres.",
   "plateNote" : "Plate detection has been checked on still pictures only, never on moving side-on footage. Treat every figure in metres as unverified.",
-  "rangeOfMotionMetres" : [
-    1.2027961333424089,
-    1.174631438999768
-  ],
   "reps" : [
     {
       "concentric" : 0.833333333333333,
