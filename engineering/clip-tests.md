@@ -7,7 +7,7 @@ re-checked against them on every build. The video files themselves stay off `mai
 
 | Clip | View | Reps by eye | Engine, first run | Engine, after fix |
 |---|---|---|---|---|
-| squat-demo (Wikimedia, CC BY 3.0) | rear three-quarter, static | 2 | 2 | 2 |
+| squat-demo (Wikimedia, CC BY 3.0), barbell back squat | rear three-quarter, static | 2 | 2 | 2 |
 | goblet-front-52106 (Mixkit) | front, static | 3 | 2 | 3 |
 | wallball-752 (Mixkit) | front three-quarter, static | 2 | 0 | 2 |
 | front-low-52116 (Mixkit) | front, low angle, camera moving | 1 | 0 | 1 |
@@ -67,9 +67,18 @@ Built without side-on barbell footage, at the owner's direction. What exists as 
   thresholds were chosen on that single correct find, which is no basis for trust.
 - In the app's path the search is limited to a window around the hands and to radii sized
   from the torso. That should remove most false finds and is entirely unverified.
-- First run through the clip analyser on macOS, on the Wikimedia bodyweight squat clip, which
-  has no plate in it: a "plate" was reported near the hands in 8 of 213 frames (about 4%
-  false finds), and the scale to metres was correctly withheld.
+- First runs through the clip analyser on macOS, on the Wikimedia squat clip. **Correction:**
+  earlier versions of this log called that clip a bodyweight squat with no plate. It is a
+  barbell back squat filmed from behind at an angle; the plates are in view but turned away
+  from the camera, so they are not circles.
+  - First detector: a "plate" in 8 of 213 frames; scale correctly withheld.
+  - Improved detector: a "plate" in 100 of 213 frames, steady in size, and **a false scale
+    was produced** (3.15 m per picture height, giving 1.2 m of travel for a squat). The
+    cyan circle sat on the lifter's shoulder, between the hands. This is the failure the
+    scale guard was meant to prevent, and it did not.
+  - Guards added in response: plates are looked for only in frames judged side-on from the
+    pose (shoulders nearly overlapping), and only at a radius plausible for a 450 mm plate
+    given the torso length (0.33 to 0.62 of it; the shoulder was 0.27).
 
 Scale to metres assumes a 450 mm plate and is withheld unless the plate is found in at
 least 30% of frames with a steady size. No figure in metres has ever been produced from
@@ -125,7 +134,7 @@ as described here. The probe tool is `app/BarKit/Sources/barkit-probe`.
 
 ## Limits of this evidence
 
-- Eight clips, none filmed from the side. No clip has a barbell squat; the only side-on barbell evidence is 18 still pictures. Nothing here tests
+- Eight clips, none filmed from the side. One clip is a barbell squat, filmed from behind; the only side-on barbell evidence is 36 still pictures. Nothing here tests
   depth checks, plate detection or scaling to metres.
 - The fixes were made after seeing these clips, so these five are no longer an independent
   test. New footage is needed to know whether the fixes generalise.

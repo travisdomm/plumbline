@@ -37,6 +37,8 @@ struct Report: Codable {
     var repsWithTrackingLost: Int
     /// Sideways bar travel per rep as a share of torso length; null where it could not be measured.
     var barDrift: [Double?]
+    /// Frames in which the lifter was judged to be filmed from the side. Plates are only looked for in these.
+    var framesSideOn = 0
     /// Frames in which a plate-like circle was found near the hands.
     var framesWithPlate: Int
     /// Metres per picture height from the plate, assuming a 450 mm plate; null when the plate
@@ -67,7 +69,7 @@ struct Report: Codable {
                 lines.append(String(format: "  rep %d  travel %.2f m  mean lifting speed %@", index + 1, metres, speed))
             }
         } else {
-            lines.append("plate found in \(framesWithPlate) frames; scale to metres: not assessed")
+            lines.append("side-on in \(framesSideOn) frames; plate found in \(framesWithPlate); scale to metres: not assessed")
         }
         if let firstVisionError { lines.append("first Vision error: \(firstVisionError)") }
         return lines.joined(separator: "\n")
@@ -147,8 +149,13 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
         let signal = lift == .squat ? hip : bar?.y
         // Look for a plate only around the hands, sized relative to the torso; never the whole picture.
         var plate: PlateDetection?
-        if let bar, let torso = BodyScale.torsoLength(in: pose, aspect: aspect), let picture = colourImage(from: source) {
-            plate = plateDetector.detect(in: picture, search: PlateSearch(x: bar.x, y: bar.y, reach: 0.5 * torso, minRadius: 0.2 * torso, maxRadius: 0.7 * torso))
+        // Only when filmed side-on: from any other angle a plate is not a circle, and the
+        // scale would be wrong even if something round were found. A 450 mm plate is about
+        // 0.45 of a torso across its radius, so anything far from that is not the plate.
+        let sideOn = ViewEstimate.view(of: pose, aspect: aspect) == .side
+        if sideOn { report.framesSideOn += 1 }
+        if sideOn, let bar, let torso = BodyScale.torsoLength(in: pose, aspect: aspect), let picture = colourImage(from: source) {
+            plate = plateDetector.detect(in: picture, search: PlateSearch(x: bar.x, y: bar.y, reach: 0.5 * torso, minRadius: 0.33 * torso, maxRadius: 0.62 * torso))
         }
         plateScale.add(plate)
         if plate != nil { report.framesWithPlate += 1 }

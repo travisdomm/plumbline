@@ -194,4 +194,18 @@ final class MotionCoreTests: XCTestCase {
         XCTAssertEqual(path.horizontalDrift(during: rep, aspect: 2) ?? 0, 0.05 * 2 / 0.25, accuracy: 1e-9)
         XCTAssertNil(BarPath().horizontalDrift(during: rep, aspect: 2))
     }
+
+    func testViewEstimateFromShoulderGap() {
+        func pose(shoulderGap: Double) -> PoseFrame {
+            PoseFrame(time: 0, joints: [
+                .neck: Keypoint(x: 0.5, y: 0.8, confidence: 0.9), .root: Keypoint(x: 0.5, y: 0.5, confidence: 0.9),
+                .leftShoulder: Keypoint(x: 0.5 - shoulderGap / 2, y: 0.78, confidence: 0.9),
+                .rightShoulder: Keypoint(x: 0.5 + shoulderGap / 2, y: 0.78, confidence: 0.9),
+            ])
+        }
+        // Torso is 0.3 of picture height; aspect 16:9.
+        XCTAssertEqual(ViewEstimate.view(of: pose(shoulderGap: 0.02), aspect: 16.0 / 9), .side)
+        XCTAssertEqual(ViewEstimate.view(of: pose(shoulderGap: 0.15), aspect: 16.0 / 9), .front)
+        XCTAssertEqual(ViewEstimate.view(of: PoseFrame(time: 0, joints: [:]), aspect: 16.0 / 9), .unknown)
+    }
 }
