@@ -51,6 +51,30 @@ What the annotated videos show:
 - A lift that ends at lockout when the clip stops is not counted. Counting at lockout
   rather than on the return is an open design choice.
 
+## Plate detection (BarKit)
+
+Built without side-on barbell footage, at the owner's direction. What exists as evidence:
+
+- Synthetic pictures (drawn discs with a hub, a bar, noise and straight-edged clutter): the
+  detector finds the disc within a few pixels and reports nothing when there is no disc.
+  These are tests of the arithmetic, not of gyms.
+- Ten frames from the stock clips, searching the whole picture with no hint from the pose.
+  With the settings as committed: one large plate facing the camera was found correctly;
+  two finds landed on or near plates seen at an angle without outlining them properly;
+  seven frames returned nothing, of which two had a plate in view that was cut off or
+  partly hidden, and the rest had only angled or edge-on plates. Looser settings also
+  "found" a storage rack and a kettlebell; tighter ones lost the one correct find. The
+  thresholds were chosen on that single correct find, which is no basis for trust.
+- In the app's path the search is limited to a window around the hands and to radii sized
+  from the torso. That should remove most false finds and is entirely unverified.
+- The clip analyser changes that call the detector have not been compiled on macOS: the
+  build did not start because of an account billing limit on GitHub Actions (see
+  `engineering/build-and-release.md`).
+
+Scale to metres assumes a 450 mm plate and is withheld unless the plate is found in at
+least 30% of frames with a steady size. No figure in metres has ever been produced from
+real footage.
+
 ## Limits of this evidence
 
 - Eight clips, none filmed from the side. No clip has a barbell squat. Nothing here tests

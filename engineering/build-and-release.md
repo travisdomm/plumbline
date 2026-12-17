@@ -60,3 +60,10 @@ footage has been analysed.
 
 What this can and cannot show: it tests skeleton quality and rep counting on
 real footage. It says nothing about speed, heat, battery or setup on a phone.
+
+## Build minutes ran out (17 Dec 2026)
+
+GitHub refused to start both workflows with "recent account payments have failed or your
+spending limit needs to be increased". Until the owner fixes this under GitHub Settings,
+Billing and plans, nothing compiles for macOS or iOS and no clip can be analysed. Linux
+tests for MotionCore and BarKit still run locally in the development container.
