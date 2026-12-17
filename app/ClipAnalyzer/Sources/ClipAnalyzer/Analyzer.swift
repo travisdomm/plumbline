@@ -36,7 +36,7 @@ struct Report: Codable {
     var repsWithTrackingLost: Int
     /// Sideways bar travel per rep as a share of torso length; null where it could not be measured.
     var barDrift: [Double?]
-    var barNote = "Bar position is estimated from the wrists, not from the bar or plates."
+    var barNote = "Bar position is estimated from the wrists, not from the bar or plates. Sideways travel is across the picture: it describes the bar path only when filmed side-on, and single bad frames inflate it."
     var note = "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres."
 
     var summaryText: String {
@@ -48,7 +48,7 @@ struct Report: Codable {
         ]
         for rep in reps {
             lines.append(String(format: "  rep %d  at %.1fs  down %.2fs  hold %.2fs  up %.2fs%@", rep.index, rep.startTime, rep.eccentric, rep.pause, rep.concentric, rep.trackingLost ? "  (tracking lost)" : "")
-                + ((barDrift.indices.contains(rep.index - 1) ? barDrift[rep.index - 1] : nil).map { String(format: "  bar drift %.0f%% of torso", $0 * 100) } ?? ""))
+                + ((barDrift.indices.contains(rep.index - 1) ? barDrift[rep.index - 1] : nil).map { String(format: "  sideways bar travel %.0f%% of torso", $0 * 100) } ?? ""))
         }
         if let firstVisionError { lines.append("first Vision error: \(firstVisionError)") }
         return lines.joined(separator: "\n")

@@ -25,10 +25,36 @@ Hips were tracked in 100% of frames in all five clips, with no Vision errors.
    on a return to the original standing height. Fix: a rep also finishes when at least 70%
    of the descent is recovered and the hips hold still for half a second.
 
+## Bar tracking from the hands (deadlift clips)
+
+The bar is not detected. Its position is taken as the midpoint of the wrists, which holds
+while both hands are on the bar. A deadlift rep is counted when the bar returns to the floor.
+
+| Clip | View | Reps by eye | Engine | Bar signal |
+|---|---|---|---|---|
+| deadlift-quarter-49436 (Mixkit) | three-quarter, static | 1 full, then a lift cut off at the top | 1 | 98% of frames |
+| deadlift-front-47890 (Mixkit) | front, low, static | 1 full, then a lift cut off at the top | 1 | 100% of frames |
+| deadlift-quarter-48971 (Mixkit) | three-quarter; a clean and press, lifter walks in | 0 deadlifts | 0 | 87% of frames, both hands in 62% |
+
+These counts were right on the first run; nothing was tuned on these clips.
+
+What the annotated videos show:
+
+- The orange marker sits between the hands and follows the bar up and down. In the front
+  view it rides about a hand's height above the bar, because Vision reports the wrist.
+- On 49436 the far wrist is misplaced in some frames, which throws the marker sideways for a
+  frame. The "sideways bar travel" figures (15% and 22% of torso length) are therefore not
+  usable: neither clip is side-on, and outlier frames are not filtered.
+- Lift, hold and lower times on 49436 (1.2 s, 1.0 s, 2.0 s) agree with the frames to about
+  a quarter second. The hold on 47890 reads 0.16 s where the lifter stands about a second,
+  because the bar sags slightly in the hands and leaves the pause band.
+- A lift that ends at lockout when the clip stops is not counted. Counting at lockout
+  rather than on the return is an open design choice.
+
 ## Limits of this evidence
 
-- Five clips, one lift (bodyweight or light squat), none filmed from the side, none with a
-  barbell. Nothing here tests depth checks or bar tracking.
+- Eight clips, none filmed from the side. No clip has a barbell squat. Nothing here tests
+  depth checks, plate detection or scaling to metres.
 - The fixes were made after seeing these clips, so these five are no longer an independent
   test. New footage is needed to know whether the fixes generalise.
 - wide-moving-52117 matches partly by luck: the lunge at the end is not counted only because
