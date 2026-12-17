@@ -85,3 +85,18 @@ public struct BarPath: Sendable {
         return (high - low) * aspect / torso
     }
 }
+
+/// Works out from the pose whether the lifter is filmed from the side.
+public enum ViewEstimate {
+    /// Side-on when the shoulders sit nearly on top of each other in the picture:
+    /// their sideways gap is under this share of torso length.
+    public static let maxShoulderGapForSide = 0.35
+
+    /// `.unknown` when the shoulders or torso cannot be seen well enough to say.
+    public static func view(of pose: PoseFrame, aspect: Double, minConfidence: Double = HipSignal.minConfidence) -> CameraView {
+        guard let left = pose.joint(.leftShoulder, minConfidence: minConfidence),
+              let right = pose.joint(.rightShoulder, minConfidence: minConfidence),
+              let torso = BodyScale.torsoLength(in: pose, aspect: aspect, minConfidence: minConfidence), torso > 0 else { return .unknown }
+        return abs(left.x - right.x) * aspect / torso <= maxShoulderGapForSide ? .side : .front
+    }
+}
