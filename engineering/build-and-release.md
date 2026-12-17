@@ -67,3 +67,8 @@ GitHub refused to start both workflows with "recent account payments have failed
 spending limit needs to be increased". Until the owner fixes this under GitHub Settings,
 Billing and plans, nothing compiles for macOS or iOS and no clip can be analysed. Linux
 tests for MotionCore and BarKit still run locally in the development container.
+
+Resolved the same day: the owner made the repository public, which gives free build minutes.
+Both workflows ran and passed afterwards. Consequences: all history is public, and video
+files pushed to a `clip/` branch are published, so only footage that may be redistributed
+(the owner's own, or openly licensed with attribution) may be pushed.

@@ -67,9 +67,9 @@ Built without side-on barbell footage, at the owner's direction. What exists as 
   thresholds were chosen on that single correct find, which is no basis for trust.
 - In the app's path the search is limited to a window around the hands and to radii sized
   from the torso. That should remove most false finds and is entirely unverified.
-- The clip analyser changes that call the detector have not been compiled on macOS: the
-  build did not start because of an account billing limit on GitHub Actions (see
-  `engineering/build-and-release.md`).
+- First run through the clip analyser on macOS, on the Wikimedia bodyweight squat clip, which
+  has no plate in it: a "plate" was reported near the hands in 8 of 213 frames (about 4%
+  false finds), and the scale to metres was correctly withheld.
 
 Scale to metres assumes a 450 mm plate and is withheld unless the plate is found in at
 least 30% of frames with a steady size. No figure in metres has ever been produced from

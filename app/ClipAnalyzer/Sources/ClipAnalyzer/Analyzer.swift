@@ -58,7 +58,7 @@ struct Report: Codable {
         ]
         for rep in reps {
             lines.append(String(format: "  rep %d  at %.1fs  down %.2fs  hold %.2fs  up %.2fs%@", rep.index, rep.startTime, rep.eccentric, rep.pause, rep.concentric, rep.trackingLost ? "  (tracking lost)" : "")
-                + ((barDrift.indices.contains(rep.index - 1) ? barDrift[rep.index - 1] : nil).map { String(format: "  sideways bar travel %.0f%% of torso", $0 * 100) } ?? ""))
+                + ((lift == .deadlift && barDrift.indices.contains(rep.index - 1) ? barDrift[rep.index - 1] : nil).map { String(format: "  sideways bar travel %.0f%% of torso", $0 * 100) } ?? ""))
         }
         if let scale = metresPerPictureHeight {
             lines.append(String(format: "plate found in %d frames; scale %.2f m per picture height (UNVERIFIED, assumes a 450 mm plate)", framesWithPlate, scale))
