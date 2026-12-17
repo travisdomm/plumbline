@@ -5,33 +5,50 @@ import Foundation
 import MotionCore
 import PoseKit
 
+/// Which lift a clip shows. Chosen from the file name: a name containing
+/// "deadlift" is read from the bar, anything else as a squat from the hips.
+enum Lift: String, Codable {
+    case squat, deadlift
+
+    init(fileName: String) {
+        self = fileName.lowercased().contains("deadlift") ? .deadlift : .squat
+    }
+}
+
 struct Report: Codable {
     var file: String
+    var lift: Lift
     var width: Int
     var height: Int
     var durationSeconds: Double
     var frames: Int
     /// Frames in which Vision found a person at all.
     var framesWithPerson: Int
-    /// Frames in which a hip passed the confidence gate, so the rep detector had a signal.
+    /// Frames in which the rep detector had a signal: hips for a squat, hands on the bar for a deadlift.
     var framesTracked: Int
+    /// Frames in which both wrists were seen, so the bar estimate is a midpoint and not one hand.
+    var framesBothHands: Int
     /// Frames on which Vision itself threw. Non-zero means the machine cannot run the model.
     var visionErrorFrames: Int
     var firstVisionError: String?
     var reps: [Rep]
     var timeUnderTension: Double
     var repsWithTrackingLost: Int
+    /// Sideways bar travel per rep as a share of torso length; null where it could not be measured.
+    var barDrift: [Double?]
+    var barNote = "Bar position is estimated from the wrists, not from the bar or plates."
     var note = "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres."
 
     var summaryText: String {
         let tracked = frames > 0 ? 100 * framesTracked / frames : 0
         var lines = [
             "\(file): \(width)x\(height), \(String(format: "%.1f", durationSeconds)) s, \(frames) frames",
-            "person found in \(framesWithPerson) frames; hips tracked in \(framesTracked) (\(tracked)%); Vision errors: \(visionErrorFrames)",
+            "lift: \(lift.rawValue); person found in \(framesWithPerson) frames; \(lift == .squat ? "hips" : "bar (from hands)") tracked in \(framesTracked) (\(tracked)%); both hands in \(framesBothHands); Vision errors: \(visionErrorFrames)",
             "reps counted: \(reps.count); time under tension \(String(format: "%.1f", timeUnderTension)) s",
         ]
         for rep in reps {
-            lines.append(String(format: "  rep %d  at %.1fs  down %.2fs  hold %.2fs  up %.2fs%@", rep.index, rep.startTime, rep.eccentric, rep.pause, rep.concentric, rep.trackingLost ? "  (tracking lost)" : ""))
+            lines.append(String(format: "  rep %d  at %.1fs  down %.2fs  hold %.2fs  up %.2fs%@", rep.index, rep.startTime, rep.eccentric, rep.pause, rep.concentric, rep.trackingLost ? "  (tracking lost)" : "")
+                + ((barDrift.indices.contains(rep.index - 1) ? barDrift[rep.index - 1] : nil).map { String(format: "  bar drift %.0f%% of torso", $0 * 100) } ?? ""))
         }
         if let firstVisionError { lines.append("first Vision error: \(firstVisionError)") }
         return lines.joined(separator: "\n")
@@ -76,10 +93,13 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
     guard writer.startWriting() else { throw AnalyzerError.cannotWrite(String(describing: writer.error)) }
 
     let provider = VisionPoseProvider()
-    var detector = RepDetector(config: HipSignal.squatConfig)
-    var report = Report(file: input.lastPathComponent, width: width, height: height, durationSeconds: 0, frames: 0,
-                        framesWithPerson: 0, framesTracked: 0, visionErrorFrames: 0, reps: [], timeUnderTension: 0, repsWithTrackingLost: 0)
-    var trace = "time,hip_height,reps\n"
+    let lift = Lift(fileName: input.lastPathComponent)
+    let aspect = Double(width) / Double(height)
+    var detector = RepDetector(config: lift == .squat ? HipSignal.squatConfig : BarSignal.deadliftConfig)
+    var barPath = BarPath()
+    var report = Report(file: input.lastPathComponent, lift: lift, width: width, height: height, durationSeconds: 0, frames: 0,
+                        framesWithPerson: 0, framesTracked: 0, framesBothHands: 0, visionErrorFrames: 0, reps: [], timeUnderTension: 0, repsWithTrackingLost: 0, barDrift: [])
+    var trace = "time,hip_height,bar_x,bar_y,reps\n"
     var sessionStarted = false
     var firstTime = 0.0
 
@@ -101,19 +121,24 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
             if report.firstVisionError == nil { report.firstVisionError = String(describing: error) }
         }
         let hip = HipSignal.height(in: pose)
-        detector.add(time: time, height: hip)
+        let bar = BarSignal.position(in: pose)
+        barPath.add(time: time, bar: bar, torsoLength: BodyScale.torsoLength(in: pose, aspect: aspect))
+        let signal = lift == .squat ? hip : bar?.y
+        detector.add(time: time, height: signal)
 
         report.frames += 1
         report.durationSeconds = time
         if !pose.joints.isEmpty { report.framesWithPerson += 1 }
-        if hip != nil { report.framesTracked += 1 }
-        trace += String(format: "%.4f,%@,%d\n", time, hip.map { String(format: "%.5f", $0) } ?? "", detector.reps.count)
+        if signal != nil { report.framesTracked += 1 }
+        if bar?.bothHands == true { report.framesBothHands += 1 }
+        func cell(_ value: Double?) -> String { value.map { String(format: "%.5f", $0) } ?? "" }
+        trace += "\(String(format: "%.4f", time)),\(cell(hip)),\(cell(bar?.x)),\(cell(bar?.y)),\(detector.reps.count)\n"
 
         guard let pool = adaptor.pixelBufferPool else { throw AnalyzerError.cannotWrite("no pixel buffer pool") }
         var created: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &created)
         guard let frame = created else { throw AnalyzerError.cannotWrite("no pixel buffer") }
-        draw(pose: pose, repCount: detector.reps.count, tracked: hip != nil, from: source, into: frame)
+        draw(pose: pose, barPath: barPath.points.suffix(240).map { CGPoint(x: $0.x, y: $0.y) }, repCount: detector.reps.count, tracked: signal != nil, from: source, into: frame)
         while !writerInput.isReadyForMoreMediaData { usleep(2000) }
         guard adaptor.append(frame, withPresentationTime: stamp) else { throw AnalyzerError.cannotWrite(String(describing: writer.error)) }
     }
@@ -125,16 +150,17 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
     report.reps = detector.reps
     report.timeUnderTension = summary.timeUnderTension
     report.repsWithTrackingLost = summary.repsWithTrackingLost
+    report.barDrift = detector.reps.map { barPath.horizontalDrift(during: $0, aspect: aspect) }
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(report).write(to: outputDirectory.appendingPathComponent("\(name)-report.json"))
-    try Data(trace.utf8).write(to: outputDirectory.appendingPathComponent("\(name)-hip-trace.csv"))
+    try Data(trace.utf8).write(to: outputDirectory.appendingPathComponent("\(name)-trace.csv"))
     return report
 }
 
 /// Copies `source` into `destination` and draws the skeleton and rep count on top.
-private func draw(pose: PoseFrame, repCount: Int, tracked: Bool, from source: CVPixelBuffer, into destination: CVPixelBuffer) {
+private func draw(pose: PoseFrame, barPath: [CGPoint], repCount: Int, tracked: Bool, from source: CVPixelBuffer, into destination: CVPixelBuffer) {
     CVPixelBufferLockBaseAddress(source, .readOnly)
     CVPixelBufferLockBaseAddress(destination, [])
     defer {
@@ -172,6 +198,17 @@ private func draw(pose: PoseFrame, repCount: Int, tracked: Bool, from source: CV
     for joint in MotionCore.Joint.allCases {
         guard let centre = point(joint) else { continue }
         context.fillEllipse(in: CGRect(x: centre.x - unit, y: centre.y - unit, width: unit * 2, height: unit * 2))
+    }
+
+    // Bar track (estimated from the hands) in orange, with the current position ringed.
+    let track = barPath.map { CGPoint(x: $0.x * Double(width), y: $0.y * Double(height)) }
+    if let first = track.first, let last = track.last {
+        context.setStrokeColor(CGColor(red: 1, green: 0.58, blue: 0, alpha: 1))
+        context.setLineWidth(unit * 0.6)
+        context.move(to: first)
+        for next in track.dropFirst() { context.addLine(to: next) }
+        context.strokePath()
+        context.strokeEllipse(in: CGRect(x: last.x - unit * 2, y: last.y - unit * 2, width: unit * 4, height: unit * 4))
     }
 
     // Rep count badge, top-left.

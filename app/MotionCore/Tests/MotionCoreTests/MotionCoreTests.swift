@@ -167,4 +167,31 @@ final class MotionCoreTests: XCTestCase {
         XCTAssertEqual(HipSignal.height(in: seen) ?? 0, 0.50, accuracy: 1e-9)
         XCTAssertNil(HipSignal.height(in: PoseFrame(time: 0, joints: [:])))
     }
+
+    func testBarSignalUsesWristMidpointAndFlagsOneHand() {
+        var pose = PoseFrame(time: 0, joints: [
+            .leftWrist: Keypoint(x: 0.4, y: 0.3, confidence: 0.9),
+            .rightWrist: Keypoint(x: 0.6, y: 0.5, confidence: 0.9),
+        ])
+        let both = BarSignal.position(in: pose)
+        XCTAssertEqual(both?.x ?? 0, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(both?.y ?? 0, 0.4, accuracy: 1e-9)
+        XCTAssertEqual(both?.bothHands, true)
+        pose.joints[.rightWrist]?.confidence = 0.1
+        XCTAssertEqual(BarSignal.position(in: pose)?.bothHands, false)
+        pose.joints[.leftWrist]?.confidence = 0.1
+        XCTAssertNil(BarSignal.position(in: pose))
+    }
+
+    func testBarPathDriftIsScaledByTorso() {
+        var path = BarPath()
+        for step in 0...20 {
+            let t = Double(step) / 10
+            // Bar rises 0.3 and wanders 0.05 of picture width sideways.
+            path.add(time: t, bar: BarEstimate(x: 0.5 + 0.05 * Double(step) / 20, y: 0.2 + 0.3 * Double(step) / 20, bothHands: true), torsoLength: 0.25)
+        }
+        let rep = Rep(index: 1, startTime: 0, endTime: 2, eccentric: 1, pause: 0, concentric: 1, rangeOfMotion: 0.3, concentricDisplacement: 0.3, trackingLost: false)
+        XCTAssertEqual(path.horizontalDrift(during: rep, aspect: 2) ?? 0, 0.05 * 2 / 0.25, accuracy: 1e-9)
+        XCTAssertNil(BarPath().horizontalDrift(during: rep, aspect: 2))
+    }
 }
