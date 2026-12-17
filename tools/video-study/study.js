@@ -44,13 +44,16 @@ async function search(words) {
 
 async function stills(id, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
+  const { request } = require('playwright');
+  const api = await request.newContext({ proxy });
   let n = 0;
   for (const k of [1, 2, 3]) {
-    const r = await fetch(`https://i.ytimg.com/vi/${id}/hq${k}.jpg`);
-    if (!r.ok) continue;
-    fs.writeFileSync(path.join(outDir, `${id}-${k}.jpg`), Buffer.from(await r.arrayBuffer()));
+    const r = await api.get(`https://i.ytimg.com/vi/${id}/hq${k}.jpg`);
+    if (!r.ok()) continue;
+    fs.writeFileSync(path.join(outDir, `${id}-${k}.jpg`), await r.body());
     n++;
   }
+  await api.dispose();
   console.log(`${n} stills for ${id}`);
 }
 
