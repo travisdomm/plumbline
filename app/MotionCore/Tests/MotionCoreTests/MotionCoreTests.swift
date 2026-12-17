@@ -45,6 +45,25 @@ final class MotionCoreTests: XCTestCase {
         }
     }
 
+    func testStartMidRepDoesNotPinRestLow() {
+        // Recording begins at the bottom of a squat; the next two full squats must count.
+        let samples = trace(from: 0.5, [(1, 1.0), (1, 1.0), (1, 0.5), (1, 1.0), (1, 1.0), (1, 0.5), (1, 1.0), (0.5, 1.0)])
+        XCTAssertEqual(run(squat, samples.map { ($0.0, Optional($0.1)) }).count, 2)
+    }
+
+    func testRepFinishesWhenLifterSettlesShortOfRest() {
+        // Stands up to 0.9 instead of 1.0 and stays there.
+        let samples = trace(from: 1.0, [(0.5, 1.0), (1, 0.5), (1, 0.9), (2, 0.9)])
+        let reps = run(squat, samples.map { ($0.0, Optional($0.1)) })
+        XCTAssertEqual(reps.count, 1)
+        XCTAssertEqual(reps.first?.endTime ?? 0, 2.5, accuracy: 0.15)
+    }
+
+    func testHoldAtBottomIsNotASettledRep() {
+        let samples = trace(from: 1.0, [(0.5, 1.0), (1, 0.5), (3, 0.5)])
+        XCTAssertEqual(run(squat, samples.map { ($0.0, Optional($0.1)) }).count, 0)
+    }
+
     func testShallowMovementIsNotARep() {
         let samples = trace(from: 1.0, [(0.5, 1.0), (1, 0.85), (1, 1.0), (0.5, 1.0)])
         XCTAssertEqual(run(squat, samples.map { ($0.0, Optional($0.1)) }).count, 0)
