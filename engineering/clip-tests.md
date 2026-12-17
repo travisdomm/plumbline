@@ -79,6 +79,9 @@ Built without side-on barbell footage, at the owner's direction. What exists as 
   - Guards added in response: plates are looked for only in frames judged side-on from the
     pose (shoulders nearly overlapping), and only at a radius plausible for a 450 mm plate
     given the torso length (0.33 to 0.62 of it; the shoulder was 0.27).
+  - With the guards: side-on in 0 of 213 frames, no plate looked for, scale not assessed.
+    The guards are untested in the other direction: no side-on video exists to show they
+    still let a real plate through.
 
 Scale to metres assumes a 450 mm plate and is withheld unless the plate is found in at
 least 30% of frames with a steady size. No figure in metres has ever been produced from
