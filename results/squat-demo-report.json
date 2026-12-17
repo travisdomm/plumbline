@@ -1,37 +1,46 @@
 {
+  "barDrift" : [
+    0.07398075832433408,
+    0.10199409621085348
+  ],
+  "barNote" : "Bar position is estimated from the wrists, not from the bar or plates. Sideways travel is across the picture: it describes the bar path only when filmed side-on, and single bad frames inflate it.",
   "durationSeconds" : 7.066666666666666,
   "file" : "squat-demo.mp4",
   "frames" : 213,
+  "framesBothHands" : 213,
   "framesTracked" : 213,
   "framesWithPerson" : 213,
+  "framesWithPlate" : 8,
   "height" : 720,
+  "lift" : "squat",
   "note" : "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres.",
+  "plateNote" : "Plate detection is untested on side-on footage. Treat every figure in metres as unverified.",
   "reps" : [
     {
-      "concentric" : 0.7666666666666666,
-      "concentricDisplacement" : 0.3319539725780487,
-      "eccentric" : 0.8666666666666667,
-      "endTime" : 3.2333333333333334,
+      "concentric" : 0.833333333333333,
+      "concentricDisplacement" : 0.3604479134082794,
+      "eccentric" : 0.9666666666666668,
+      "endTime" : 3.3,
       "index" : 1,
       "pause" : 0.2333333333333334,
-      "rangeOfMotion" : 0.3566650254680579,
-      "startTime" : 1.3666666666666667,
+      "rangeOfMotion" : 0.38240357840365247,
+      "startTime" : 1.2666666666666666,
       "trackingLost" : false
     },
     {
-      "concentric" : 0.7999999999999998,
-      "concentricDisplacement" : 0.32759734988212585,
-      "eccentric" : 0.7999999999999998,
-      "endTime" : 6.3,
+      "concentric" : 0.9000000000000004,
+      "concentricDisplacement" : 0.35643839836120605,
+      "eccentric" : 0.8999999999999995,
+      "endTime" : 6.4,
       "index" : 2,
       "pause" : 0.20000000000000018,
-      "rangeOfMotion" : 0.3458621863479563,
-      "startTime" : 4.5,
+      "rangeOfMotion" : 0.37344920982637597,
+      "startTime" : 4.4,
       "trackingLost" : false
     }
   ],
   "repsWithTrackingLost" : 0,
-  "timeUnderTension" : 3.6666666666666665,
+  "timeUnderTension" : 4.033333333333333,
   "visionErrorFrames" : 0,
   "width" : 1280
 }
