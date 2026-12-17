@@ -1,0 +1,5 @@
+squat-demo.mp4: 1280x720, 7.1 s, 213 frames
+person found in 213 frames; hips tracked in 213 (100%); Vision errors: 0
+reps counted: 2; time under tension 3.7 s
+  rep 1  at 1.4s  down 0.87s  hold 0.23s  up 0.77s
+  rep 2  at 4.5s  down 0.80s  hold 0.20s  up 0.80s
