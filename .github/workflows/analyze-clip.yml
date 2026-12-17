@@ -1,7 +1,7 @@
 name: Analyze clip
 
 # Push a branch named clip/<anything> containing video files under clips/.
-# The results (annotated video, report, hip trace) are committed back to
+# The results (annotated video, report, trace) are committed back to
 # results/ on that same branch. Delete the branch when done.
 on:
   push:

@@ -1,37 +1,73 @@
 import AVFoundation
+import BarKit
 import CoreGraphics
 import CoreText
 import Foundation
 import MotionCore
 import PoseKit
 
+/// Which lift a clip shows. Chosen from the file name: a name containing
+/// "deadlift" is read from the bar, anything else as a squat from the hips.
+enum Lift: String, Codable {
+    case squat, deadlift
+
+    init(fileName: String) {
+        self = fileName.lowercased().contains("deadlift") ? .deadlift : .squat
+    }
+}
+
 struct Report: Codable {
     var file: String
+    var lift: Lift
     var width: Int
     var height: Int
     var durationSeconds: Double
     var frames: Int
     /// Frames in which Vision found a person at all.
     var framesWithPerson: Int
-    /// Frames in which a hip passed the confidence gate, so the rep detector had a signal.
+    /// Frames in which the rep detector had a signal: hips for a squat, hands on the bar for a deadlift.
     var framesTracked: Int
+    /// Frames in which both wrists were seen, so the bar estimate is a midpoint and not one hand.
+    var framesBothHands: Int
     /// Frames on which Vision itself threw. Non-zero means the machine cannot run the model.
     var visionErrorFrames: Int
     var firstVisionError: String?
     var reps: [Rep]
     var timeUnderTension: Double
     var repsWithTrackingLost: Int
+    /// Sideways bar travel per rep as a share of torso length; null where it could not be measured.
+    var barDrift: [Double?]
+    /// Frames in which a plate-like circle was found near the hands.
+    var framesWithPlate: Int
+    /// Metres per picture height from the plate, assuming a 450 mm plate; null when the plate
+    /// was seen too rarely or its size was unsteady.
+    var metresPerPictureHeight: Double?
+    /// Per rep, only when a scale exists: range of motion in metres and mean lifting speed in m/s.
+    var rangeOfMotionMetres: [Double]?
+    var meanConcentricVelocity: [Double?]?
+    var plateNote = "Plate detection is untested on side-on footage. Treat every figure in metres as unverified."
+    var barNote = "Bar position is estimated from the wrists, not from the bar or plates. Sideways travel is across the picture: it describes the bar path only when filmed side-on, and single bad frames inflate it."
     var note = "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres."
 
     var summaryText: String {
         let tracked = frames > 0 ? 100 * framesTracked / frames : 0
         var lines = [
             "\(file): \(width)x\(height), \(String(format: "%.1f", durationSeconds)) s, \(frames) frames",
-            "person found in \(framesWithPerson) frames; hips tracked in \(framesTracked) (\(tracked)%); Vision errors: \(visionErrorFrames)",
+            "lift: \(lift.rawValue); person found in \(framesWithPerson) frames; \(lift == .squat ? "hips" : "bar (from hands)") tracked in \(framesTracked) (\(tracked)%); both hands in \(framesBothHands); Vision errors: \(visionErrorFrames)",
             "reps counted: \(reps.count); time under tension \(String(format: "%.1f", timeUnderTension)) s",
         ]
         for rep in reps {
-            lines.append(String(format: "  rep %d  at %.1fs  down %.2fs  hold %.2fs  up %.2fs%@", rep.index, rep.startTime, rep.eccentric, rep.pause, rep.concentric, rep.trackingLost ? "  (tracking lost)" : ""))
+            lines.append(String(format: "  rep %d  at %.1fs  down %.2fs  hold %.2fs  up %.2fs%@", rep.index, rep.startTime, rep.eccentric, rep.pause, rep.concentric, rep.trackingLost ? "  (tracking lost)" : "")
+                + ((barDrift.indices.contains(rep.index - 1) ? barDrift[rep.index - 1] : nil).map { String(format: "  sideways bar travel %.0f%% of torso", $0 * 100) } ?? ""))
+        }
+        if let scale = metresPerPictureHeight {
+            lines.append(String(format: "plate found in %d frames; scale %.2f m per picture height (UNVERIFIED, assumes a 450 mm plate)", framesWithPlate, scale))
+            for (index, metres) in (rangeOfMotionMetres ?? []).enumerated() {
+                let speed = (meanConcentricVelocity?[index]).flatMap { $0 }.map { String(format: "%.2f m/s", $0) } ?? "n/a"
+                lines.append(String(format: "  rep %d  travel %.2f m  mean lifting speed %@", index + 1, metres, speed))
+            }
+        } else {
+            lines.append("plate found in \(framesWithPlate) frames; scale to metres: not assessed")
         }
         if let firstVisionError { lines.append("first Vision error: \(firstVisionError)") }
         return lines.joined(separator: "\n")
@@ -76,10 +112,15 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
     guard writer.startWriting() else { throw AnalyzerError.cannotWrite(String(describing: writer.error)) }
 
     let provider = VisionPoseProvider()
-    var detector = RepDetector(config: HipSignal.squatConfig)
-    var report = Report(file: input.lastPathComponent, width: width, height: height, durationSeconds: 0, frames: 0,
-                        framesWithPerson: 0, framesTracked: 0, visionErrorFrames: 0, reps: [], timeUnderTension: 0, repsWithTrackingLost: 0)
-    var trace = "time,hip_height,reps\n"
+    let lift = Lift(fileName: input.lastPathComponent)
+    let aspect = Double(width) / Double(height)
+    var detector = RepDetector(config: lift == .squat ? HipSignal.squatConfig : BarSignal.deadliftConfig)
+    var barPath = BarPath()
+    var report = Report(file: input.lastPathComponent, lift: lift, width: width, height: height, durationSeconds: 0, frames: 0,
+                        framesWithPerson: 0, framesTracked: 0, framesBothHands: 0, visionErrorFrames: 0, reps: [], timeUnderTension: 0, repsWithTrackingLost: 0, barDrift: [], framesWithPlate: 0)
+    let plateDetector = PlateDetector()
+    var plateScale = PlateScale()
+    var trace = "time,hip_height,bar_x,bar_y,plate_x,plate_y,plate_radius,reps\n"
     var sessionStarted = false
     var firstTime = 0.0
 
@@ -101,19 +142,31 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
             if report.firstVisionError == nil { report.firstVisionError = String(describing: error) }
         }
         let hip = HipSignal.height(in: pose)
-        detector.add(time: time, height: hip)
+        let bar = BarSignal.position(in: pose)
+        barPath.add(time: time, bar: bar, torsoLength: BodyScale.torsoLength(in: pose, aspect: aspect))
+        let signal = lift == .squat ? hip : bar?.y
+        // Look for a plate only around the hands, sized relative to the torso; never the whole picture.
+        var plate: PlateDetection?
+        if let bar, let torso = BodyScale.torsoLength(in: pose, aspect: aspect), let grey = greyImage(from: source) {
+            plate = plateDetector.detect(in: grey, search: PlateSearch(x: bar.x, y: bar.y, reach: 0.5 * torso, minRadius: 0.2 * torso, maxRadius: 0.7 * torso))
+        }
+        plateScale.add(plate)
+        if plate != nil { report.framesWithPlate += 1 }
+        detector.add(time: time, height: signal)
 
         report.frames += 1
         report.durationSeconds = time
         if !pose.joints.isEmpty { report.framesWithPerson += 1 }
-        if hip != nil { report.framesTracked += 1 }
-        trace += String(format: "%.4f,%@,%d\n", time, hip.map { String(format: "%.5f", $0) } ?? "", detector.reps.count)
+        if signal != nil { report.framesTracked += 1 }
+        if bar?.bothHands == true { report.framesBothHands += 1 }
+        func cell(_ value: Double?) -> String { value.map { String(format: "%.5f", $0) } ?? "" }
+        trace += "\(String(format: "%.4f", time)),\(cell(hip)),\(cell(bar?.x)),\(cell(bar?.y)),\(cell(plate?.x)),\(cell(plate?.y)),\(cell(plate?.radius)),\(detector.reps.count)\n"
 
         guard let pool = adaptor.pixelBufferPool else { throw AnalyzerError.cannotWrite("no pixel buffer pool") }
         var created: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &created)
         guard let frame = created else { throw AnalyzerError.cannotWrite("no pixel buffer") }
-        draw(pose: pose, repCount: detector.reps.count, tracked: hip != nil, from: source, into: frame)
+        draw(pose: pose, plate: plate, barPath: barPath.points.suffix(240).map { CGPoint(x: $0.x, y: $0.y) }, repCount: detector.reps.count, tracked: signal != nil, from: source, into: frame)
         while !writerInput.isReadyForMoreMediaData { usleep(2000) }
         guard adaptor.append(frame, withPresentationTime: stamp) else { throw AnalyzerError.cannotWrite(String(describing: writer.error)) }
     }
@@ -125,16 +178,44 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
     report.reps = detector.reps
     report.timeUnderTension = summary.timeUnderTension
     report.repsWithTrackingLost = summary.repsWithTrackingLost
+    report.metresPerPictureHeight = plateScale.metresPerPictureHeight()
+    if let scale = report.metresPerPictureHeight {
+        report.rangeOfMotionMetres = detector.reps.map { $0.rangeOfMotion * scale }
+        report.meanConcentricVelocity = detector.reps.map { $0.meanConcentricVelocity.map { $0 * scale } }
+    }
+    report.barDrift = detector.reps.map { barPath.horizontalDrift(during: $0, aspect: aspect) }
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(report).write(to: outputDirectory.appendingPathComponent("\(name)-report.json"))
-    try Data(trace.utf8).write(to: outputDirectory.appendingPathComponent("\(name)-hip-trace.csv"))
+    try Data(trace.utf8).write(to: outputDirectory.appendingPathComponent("\(name)-trace.csv"))
     return report
 }
 
+/// Greyscale copy of a BGRA frame, subsampled so the longer side is at most 640.
+private func greyImage(from buffer: CVPixelBuffer) -> GrayImage? {
+    CVPixelBufferLockBaseAddress(buffer, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+    let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+    let step = max(1, (max(width, height) + 639) / 640)
+    let w = width / step, h = height / step
+    guard w > 0, h > 0 else { return nil }
+    var pixels = [UInt8](repeating: 0, count: w * h)
+    let bytes = base.assumingMemoryBound(to: UInt8.self)
+    for y in 0..<h {
+        let row = bytes + y * step * rowBytes
+        for x in 0..<w {
+            let p = row + x * step * 4
+            // BGRA order; integer luma.
+            pixels[y * w + x] = UInt8((Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77) >> 8)
+        }
+    }
+    return GrayImage(width: w, height: h, pixels: pixels)
+}
+
 /// Copies `source` into `destination` and draws the skeleton and rep count on top.
-private func draw(pose: PoseFrame, repCount: Int, tracked: Bool, from source: CVPixelBuffer, into destination: CVPixelBuffer) {
+private func draw(pose: PoseFrame, plate: PlateDetection?, barPath: [CGPoint], repCount: Int, tracked: Bool, from source: CVPixelBuffer, into destination: CVPixelBuffer) {
     CVPixelBufferLockBaseAddress(source, .readOnly)
     CVPixelBufferLockBaseAddress(destination, [])
     defer {
@@ -172,6 +253,25 @@ private func draw(pose: PoseFrame, repCount: Int, tracked: Bool, from source: CV
     for joint in MotionCore.Joint.allCases {
         guard let centre = point(joint) else { continue }
         context.fillEllipse(in: CGRect(x: centre.x - unit, y: centre.y - unit, width: unit * 2, height: unit * 2))
+    }
+
+    // Bar track (estimated from the hands) in orange, with the current position ringed.
+    let track = barPath.map { CGPoint(x: $0.x * Double(width), y: $0.y * Double(height)) }
+    if let first = track.first, let last = track.last {
+        context.setStrokeColor(CGColor(red: 1, green: 0.58, blue: 0, alpha: 1))
+        context.setLineWidth(unit * 0.6)
+        context.move(to: first)
+        for next in track.dropFirst() { context.addLine(to: next) }
+        context.strokePath()
+        context.strokeEllipse(in: CGRect(x: last.x - unit * 2, y: last.y - unit * 2, width: unit * 4, height: unit * 4))
+    }
+
+    // Detected plate in cyan.
+    if let plate {
+        let radius = plate.radius * Double(height)
+        context.setStrokeColor(CGColor(red: 0, green: 0.85, blue: 1, alpha: 1))
+        context.setLineWidth(unit * 0.6)
+        context.strokeEllipse(in: CGRect(x: plate.x * Double(width) - radius, y: plate.y * Double(height) - radius, width: radius * 2, height: radius * 2))
     }
 
     // Rep count badge, top-left.

@@ -55,6 +55,11 @@ public struct RepDetector: Sendable {
         public var maxTrackingGap: Double
         /// Tracking gap after which an open rep is abandoned.
         public var abandonAfterGap: Double
+        /// Share of the excursion that must be recovered before a rep may finish by
+        /// settling short of the old rest position (the lifter did not stand all the way up).
+        public var settleRecovery: Double
+        /// How long the signal must hold still, within `returnThreshold`, to finish a rep that way.
+        public var settleDuration: Double
 
         public init(
             start: Start,
@@ -64,7 +69,9 @@ public struct RepDetector: Sendable {
             pauseBand: Double,
             minRepDuration: Double = 0.4,
             maxTrackingGap: Double = 0.25,
-            abandonAfterGap: Double = 3.0
+            abandonAfterGap: Double = 3.0,
+            settleRecovery: Double = 0.7,
+            settleDuration: Double = 0.5
         ) {
             self.start = start
             self.departThreshold = departThreshold
@@ -74,6 +81,8 @@ public struct RepDetector: Sendable {
             self.minRepDuration = minRepDuration
             self.maxTrackingGap = maxTrackingGap
             self.abandonAfterGap = abandonAfterGap
+            self.settleRecovery = settleRecovery
+            self.settleDuration = settleDuration
         }
     }
 
@@ -127,7 +136,14 @@ public struct RepDetector: Sendable {
         let excursion = config.start == .top ? restHeight - height : height - restHeight
 
         if open.isEmpty {
-            if excursion <= config.returnThreshold {
+            if excursion < -config.returnThreshold {
+                // Beyond rest on the far side: the recording began mid-rep, or the lifter
+                // re-set. Rest follows, so a start at the bottom of a squat cannot pin it low.
+                awaitingRest = false
+                let offset = config.returnThreshold / 2
+                rest = config.start == .top ? height - offset : height + offset
+                preroll = [(time, -offset)]
+            } else if excursion <= config.returnThreshold {
                 awaitingRest = false
                 preroll = [(time, excursion)]
                 // Follow slow drift of the rest position, only while essentially still.
@@ -147,13 +163,34 @@ public struct RepDetector: Sendable {
         }
 
         open.append((time, excursion))
-        guard excursion <= config.returnThreshold else { return nil }
+        guard excursion <= config.returnThreshold else { return settle(time: time, height: height) }
         defer {
             open.removeAll()
             preroll = [(time, excursion)]
             gapFlag = false
         }
         return close()
+    }
+
+    /// Finishes a rep whose return stopped short of the old rest position, once the
+    /// signal has recovered most of the excursion and held still. Rest moves to where it settled.
+    private mutating func settle(time: Double, height: Double) -> Rep? {
+        guard let first = open.first, time - first.time >= config.settleDuration else { return nil }
+        let peak = open.map(\.excursion).max() ?? 0
+        guard peak >= config.minRangeOfMotion else { return nil }
+        guard let windowStart = open.lastIndex(where: { time - $0.time >= config.settleDuration }) else { return nil }
+        let window = open[windowStart...].map(\.excursion)
+        guard let low = window.min(), let high = window.max(),
+              high - low <= config.returnThreshold,
+              high <= peak * (1 - config.settleRecovery) else { return nil }
+        // The rep ended when the stillness began, not when it was confirmed.
+        open.removeSubrange((windowStart + 1)...)
+        let rep = close()
+        open.removeAll()
+        preroll = [(time, 0)]
+        gapFlag = false
+        rest = height
+        return rep
     }
 
     private mutating func close() -> Rep? {

@@ -1,0 +1,37 @@
+{
+  "durationSeconds" : 7.066666666666666,
+  "file" : "squat-demo.mp4",
+  "frames" : 213,
+  "framesTracked" : 213,
+  "framesWithPerson" : 213,
+  "height" : 720,
+  "note" : "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres.",
+  "reps" : [
+    {
+      "concentric" : 0.7666666666666666,
+      "concentricDisplacement" : 0.3319539725780487,
+      "eccentric" : 0.8666666666666667,
+      "endTime" : 3.2333333333333334,
+      "index" : 1,
+      "pause" : 0.2333333333333334,
+      "rangeOfMotion" : 0.3566650254680579,
+      "startTime" : 1.3666666666666667,
+      "trackingLost" : false
+    },
+    {
+      "concentric" : 0.7999999999999998,
+      "concentricDisplacement" : 0.32759734988212585,
+      "eccentric" : 0.7999999999999998,
+      "endTime" : 6.3,
+      "index" : 2,
+      "pause" : 0.20000000000000018,
+      "rangeOfMotion" : 0.3458621863479563,
+      "startTime" : 4.5,
+      "trackingLost" : false
+    }
+  ],
+  "repsWithTrackingLost" : 0,
+  "timeUnderTension" : 3.6666666666666665,
+  "visionErrorFrames" : 0,
+  "width" : 1280
+}
