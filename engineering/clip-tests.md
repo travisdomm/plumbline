@@ -75,9 +75,27 @@ Scale to metres assumes a 450 mm plate and is withheld unless the plate is found
 least 30% of frames with a steady size. No figure in metres has ever been produced from
 real footage.
 
+### Plate detector on side-on stills (17 Dec 2026)
+
+First side-on evidence: 18 public still pictures (three each from six YouTube videos found by
+searching "barbell squat side view"), whole-picture search, no pose hint, settings unchanged.
+
+| Video | Plate in view | Result |
+|---|---|---|
+| Black plates, plain wall (2 videos) | 6 frames | 6 correct |
+| Black plate in a busy rack | 3 frames | 1 correct, 1 miss with a false find on the rack, 1 miss (plate partly hidden) |
+| Red plate in a busy rack | 3 frames | 3 misses |
+| Light grey spoked plate, grey background | 3 frames | 3 misses |
+| Empty bar, no plate | 0 frames | 3 correctly empty |
+
+Plate present in 15 frames: 7 found correctly, 8 missed, 1 false find. The detector works on
+dark plates against a plain background and fails on coloured or low-contrast plates and in
+cluttered racks. It reads brightness only, which is the likely reason a red plate is missed.
+The stills are not kept in the repository.
+
 ## Limits of this evidence
 
-- Eight clips, none filmed from the side. No clip has a barbell squat. Nothing here tests
+- Eight clips, none filmed from the side. No clip has a barbell squat; the only side-on barbell evidence is 18 still pictures. Nothing here tests
   depth checks, plate detection or scaling to metres.
 - The fixes were made after seeing these clips, so these five are no longer an independent
   test. New footage is needed to know whether the fixes generalise.
