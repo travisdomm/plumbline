@@ -57,6 +57,31 @@ final class BarKitTests: XCTestCase {
         XCTAssertNil(PlateDetector().detect(in: image, search: search))
     }
 
+    /// A red disc on a green background of the same brightness: invisible in grey, clear in colour.
+    func testColourFindsPlateThatBrightnessCannotSee() throws {
+        let width = 640, height = 360
+        var noise = Noise()
+        var rgb = [UInt8](repeating: 0, count: width * height * 3)
+        for y in 0..<height {
+            for x in 0..<width {
+                let inside = (x - 320) * (x - 320) + (y - 180) * (y - 180) <= 60 * 60
+                // 77 * 200 is about 150 * 103: equal brightness under the usual weights.
+                let colour = inside ? [200, 0, 0] : [0, 103, 0]
+                for c in 0..<3 { rgb[(y * width + x) * 3 + c] = UInt8(max(0, min(255, colour[c] + noise.next(6)))) }
+            }
+        }
+        let plate = try XCTUnwrap(PlateDetector().detect(in: RGBImage(width: width, height: height, pixels: rgb)))
+        XCTAssertEqual(plate.x * 640, 320, accuracy: 6)
+        XCTAssertEqual(plate.radius * 360, 60, accuracy: 6)
+    }
+
+    func testPlateCutOffByTheFrameIsStillFound() throws {
+        // About a fifth of the disc is above the top edge.
+        let plate = try XCTUnwrap(PlateDetector().detect(in: scene(discs: [(300, 40, 70)])))
+        XCTAssertEqual(plate.x * 640, 300, accuracy: 8)
+        XCTAssertEqual(plate.radius * 360, 70, accuracy: 8)
+    }
+
     func testScaleNeedsEnoughSteadySightings() {
         var steady = PlateScale()
         for _ in 0..<40 { steady.add(PlateDetection(x: 0.5, y: 0.5, radius: 0.1, score: 0.8)) }
