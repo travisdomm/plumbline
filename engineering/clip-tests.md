@@ -93,6 +93,36 @@ dark plates against a plain background and fails on coloured or low-contrast pla
 cluttered racks. It reads brightness only, which is the likely reason a red plate is missed.
 The stills are not kept in the repository.
 
+### Plate detector, improved (17 Dec 2026)
+
+Scored the way the app uses it: the search is limited to a window around the hands and to
+radii sized from the torso. The stills have no pose, so the hand position and torso length
+were marked by eye and the hand position then moved 10 px across and 8 px down to stand in
+for an imperfect wrist reading. A find counts when its centre is within 20 px of the plate.
+
+Two sets of 18 stills (480x270) from six videos each: set 1 is the squat set above; set 2 is
+deadlift and bench press videos. 15 frames in each set show a plate, 3 do not.
+
+| Detector | Set 1 found | Set 2 found | Wrong place | False finds on the 6 no-plate frames |
+|---|---|---|---|---|
+| Before (brightness only) | 7 of 15 | 4 of 15 | 0 | 0 |
+| After | 9 of 15 | 10 of 15 | 0 | 0 |
+
+Changes: each colour channel is searched as well as brightness; weaker edges are accepted;
+a rim must have the same contrast direction nearly all the way round (a solid disc does,
+clutter does not); a plate partly cut off by the frame is judged only on the part in view;
+the outer rim is preferred to the hub; the working picture is larger.
+
+What still fails: the light grey spoked plate (0 of 3), a red plate in front of a rack
+(0 of 3 on set 1, though 2 of 3 on a red plate in set 2), and a very large plate close to
+the camera in the bench press video (0 of 3). Looser settings found up to 25 of 30 but
+produced false finds on the no-plate frames; the committed settings favour finding nothing
+over finding the wrong thing, because a wrong plate silently corrupts the scale.
+
+Both sets were looked at while choosing settings, so neither is an independent test. The
+evaluation script and hint files live outside the repository with the stills; the method is
+as described here. The probe tool is `app/BarKit/Sources/barkit-probe`.
+
 ## Limits of this evidence
 
 - Eight clips, none filmed from the side. No clip has a barbell squat; the only side-on barbell evidence is 18 still pictures. Nothing here tests

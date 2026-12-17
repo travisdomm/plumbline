@@ -30,3 +30,26 @@ public struct GrayImage: Sendable {
         return GrayImage(width: w, height: h, pixels: out)
     }
 }
+
+/// An 8-bit colour picture, rows top to bottom, three bytes per pixel: red, green, blue.
+public struct RGBImage: Sendable {
+    public let width: Int
+    public let height: Int
+    public var pixels: [UInt8]
+
+    public init(width: Int, height: Int, pixels: [UInt8]) {
+        precondition(pixels.count == width * height * 3, "pixel count must match the size")
+        self.width = width
+        self.height = height
+        self.pixels = pixels
+    }
+
+    /// The three colour channels as separate greyscale pictures.
+    public var channels: [GrayImage] {
+        (0..<3).map { channel in
+            var plane = [UInt8](repeating: 0, count: width * height)
+            for i in 0..<(width * height) { plane[i] = pixels[i * 3 + channel] }
+            return GrayImage(width: width, height: height, pixels: plane)
+        }
+    }
+}

@@ -33,23 +33,44 @@ public struct PlateSearch: Sendable {
 
 /// Finds the most circular edge in a picture (Hough gradient method). Works
 /// only when the plate faces the camera, so that it appears as a circle: a
-/// side-on view of the lifter. UNTESTED on real side-on footage; every
-/// threshold here is a first guess.
+/// side-on view of the lifter. Checked only on still pictures (see
+/// engineering/clip-tests.md), never on moving side-on footage.
 public struct PlateDetector: Sendable {
     /// Longer side of the working image. Smaller is faster and coarser.
-    public var workingSize = 320
+    public var workingSize = 480
     /// Share of pixels, strongest gradients first, treated as edges.
-    public var edgeShare = 0.12
+    public var edgeShare = 0.2
     /// Weakest gradient that can count as an edge, on a 0...1020 Sobel scale.
-    public var minGradient = 60.0
+    public var minGradient = 40.0
     /// A rim must have edges in at least this share of the directions round it.
-    public var minScore = 0.7
+    public var minScore = 0.6
+    /// Share of the rim that must lie inside the picture for a plate cut off by the frame to count.
+    public var minRimInFrame = 0.6
+    /// Share of the rim edges that must have the same contrast direction (disc darker, or disc lighter).
+    public var minSameContrast = 0.9
 
     public init() {}
 
     public func detect(in source: GrayImage, search: PlateSearch? = nil) -> PlateDetection? {
-        let image = source.downscaled(maxDimension: workingSize)
-        let w = image.width, h = image.height
+        detect(planes: [source.downscaled(maxDimension: workingSize)], search: search)
+    }
+
+    /// Colour input: each colour channel and the brightness are searched separately and the
+    /// best rim wins, so a red plate against a background of the same brightness is still seen.
+    public func detect(in source: RGBImage, search: PlateSearch? = nil) -> PlateDetection? {
+        var planes = source.channels
+        var brightness = [UInt8](repeating: 0, count: source.width * source.height)
+        for i in brightness.indices {
+            brightness[i] = UInt8((Int(source.pixels[i * 3]) * 77 + Int(source.pixels[i * 3 + 1]) * 150 + Int(source.pixels[i * 3 + 2]) * 29) >> 8)
+        }
+        planes.append(GrayImage(width: source.width, height: source.height, pixels: brightness))
+        return planes
+            .compactMap { detect(planes: [$0.downscaled(maxDimension: workingSize)], search: search) }
+            .max { $0.score < $1.score }
+    }
+
+    private func detect(planes: [GrayImage], search: PlateSearch?) -> PlateDetection? {
+        let w = planes[0].width, h = planes[0].height
         guard w >= 16, h >= 16 else { return nil }
         let hd = Double(h)
 
@@ -72,13 +93,18 @@ public struct PlateDetector: Sendable {
         var edges: [(x: Int, y: Int, dx: Double, dy: Double)] = []
         var magnitudes: [Double] = []
         var raw: [(Int, Int, Double, Double, Double)] = []
-        let p = image.pixels
         for y in ey0...ey1 {
             for x in ex0...ex1 {
                 let i = y * w + x
-                let gx = Double(Int(p[i - w + 1]) + 2 * Int(p[i + 1]) + Int(p[i + w + 1]) - Int(p[i - w - 1]) - 2 * Int(p[i - 1]) - Int(p[i + w - 1]))
-                let gy = Double(Int(p[i + w - 1]) + 2 * Int(p[i + w]) + Int(p[i + w + 1]) - Int(p[i - w - 1]) - 2 * Int(p[i - w]) - Int(p[i - w + 1]))
-                let magnitude = (gx * gx + gy * gy).squareRoot()
+                // Strongest gradient among the channels.
+                var gx = 0.0, gy = 0.0, magnitude = 0.0
+                for plane in planes {
+                    let p = plane.pixels
+                    let px = Double(Int(p[i - w + 1]) + 2 * Int(p[i + 1]) + Int(p[i + w + 1]) - Int(p[i - w - 1]) - 2 * Int(p[i - 1]) - Int(p[i + w - 1]))
+                    let py = Double(Int(p[i + w - 1]) + 2 * Int(p[i + w]) + Int(p[i + w + 1]) - Int(p[i - w - 1]) - 2 * Int(p[i - w]) - Int(p[i - w + 1]))
+                    let m = (px * px + py * py).squareRoot()
+                    if m > magnitude { (gx, gy, magnitude) = (px, py, m) }
+                }
                 guard magnitude >= minGradient else { continue }
                 raw.append((x, y, gx / magnitude, gy / magnitude, magnitude))
                 magnitudes.append(magnitude)
@@ -139,16 +165,19 @@ public struct PlateDetector: Sendable {
         var best: (x: Double, y: Double, r: Double, score: Double)?
         for centre in candidates {
             var hits = [[Int]](repeating: [Int](repeating: 0, count: sectors), count: rMax + 3)
+            var signs = [[Int]](repeating: [Int](repeating: 0, count: sectors), count: rMax + 3)
             var members = [[Int]](repeating: [], count: rMax + 3)
             for (index, edge) in edges.enumerated() {
                 let rx = Double(edge.x - centre.x), ry = Double(edge.y - centre.y)
                 let distance = (rx * rx + ry * ry).squareRoot()
                 guard distance >= Double(rMin) - 1, distance <= Double(rMax) + 1, distance > 0 else { continue }
                 // The gradient must point along the radius, as it does on a circle's edge.
-                guard abs(rx * edge.dx + ry * edge.dy) / distance >= 0.95 else { continue }
+                let radial = (rx * edge.dx + ry * edge.dy) / distance
+                guard abs(radial) >= 0.95 else { continue }
                 let bin = Int(distance.rounded())
                 let sector = min(sectors - 1, Int((atan2(ry, rx) + Double.pi) / (2 * Double.pi) * Double(sectors)))
                 hits[bin][sector] += 1
+                signs[bin][sector] += radial > 0 ? 1 : -1
                 members[bin].append(index)
             }
             var scores = [Double](repeating: 0, count: rMax + 1)
@@ -156,14 +185,29 @@ public struct PlateDetector: Sendable {
             for r in rMin...rMax {
                 var count = 0
                 // A sector counts when edges fill at least 40% of its arc.
-                let needed = max(1, Int(0.4 * 2 * Double.pi * Double(r) / Double(sectors)))
-                for sector in 0..<sectors where hits[r - 1][sector] + hits[r][sector] + hits[r + 1][sector] >= needed { count += 1 }
-                scores[r] = Double(count) / Double(sectors)
+                let needed = max(2, Int(0.4 * 2 * Double.pi * Double(r) / Double(sectors)))
+                // Only the part of the rim that lies inside the picture can be judged.
+                var inFrame = 0, brighterOutside = 0
+                for sector in 0..<sectors {
+                    let angle = (Double(sector) + 0.5) / Double(sectors) * 2 * Double.pi - Double.pi
+                    let px = Double(centre.x) + Double(r) * cos(angle), py = Double(centre.y) + Double(r) * sin(angle)
+                    guard px >= 1, px <= Double(w - 2), py >= 1, py <= Double(h - 2) else { continue }
+                    inFrame += 1
+                    if hits[r - 1][sector] + hits[r][sector] + hits[r + 1][sector] >= needed {
+                        count += 1
+                        if signs[r - 1][sector] + signs[r][sector] + signs[r + 1][sector] > 0 { brighterOutside += 1 }
+                    }
+                }
+                // A solid disc is darker (or lighter) than its surroundings all the way round.
+                // Clutter that happens to lie on a circle is not.
+                guard count == 0 || Double(max(brighterOutside, count - brighterOutside)) >= minSameContrast * Double(count) else { continue }
+                guard Double(inFrame) >= minRimInFrame * Double(sectors) else { continue }
+                scores[r] = Double(count) / Double(inFrame)
                 top = max(top, scores[r])
             }
             guard top >= minScore else { continue }
             // A plate has rings inside it (hub, lettering). Take the outermost strong ring.
-            guard let r = (rMin...rMax).last(where: { scores[$0] >= 0.9 * top }) else { continue }
+            guard let r = (rMin...rMax).last(where: { scores[$0] >= max(minScore, 0.75 * top) }) else { continue }
             guard best == nil || scores[r] > best!.score else { continue }
             // Refine: fit centre and radius to the edge points on that ring.
             let ring = (members[r - 1] + members[r] + members[r + 1]).map { edges[$0] }

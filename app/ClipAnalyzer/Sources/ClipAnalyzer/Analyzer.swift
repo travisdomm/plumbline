@@ -45,7 +45,7 @@ struct Report: Codable {
     /// Per rep, only when a scale exists: range of motion in metres and mean lifting speed in m/s.
     var rangeOfMotionMetres: [Double]?
     var meanConcentricVelocity: [Double?]?
-    var plateNote = "Plate detection is untested on side-on footage. Treat every figure in metres as unverified."
+    var plateNote = "Plate detection has been checked on still pictures only, never on moving side-on footage. Treat every figure in metres as unverified."
     var barNote = "Bar position is estimated from the wrists, not from the bar or plates. Sideways travel is across the picture: it describes the bar path only when filmed side-on, and single bad frames inflate it."
     var note = "Rep thresholds are untuned placeholders. Positions are in normalised image units, not metres."
 
@@ -147,8 +147,8 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
         let signal = lift == .squat ? hip : bar?.y
         // Look for a plate only around the hands, sized relative to the torso; never the whole picture.
         var plate: PlateDetection?
-        if let bar, let torso = BodyScale.torsoLength(in: pose, aspect: aspect), let grey = greyImage(from: source) {
-            plate = plateDetector.detect(in: grey, search: PlateSearch(x: bar.x, y: bar.y, reach: 0.5 * torso, minRadius: 0.2 * torso, maxRadius: 0.7 * torso))
+        if let bar, let torso = BodyScale.torsoLength(in: pose, aspect: aspect), let picture = colourImage(from: source) {
+            plate = plateDetector.detect(in: picture, search: PlateSearch(x: bar.x, y: bar.y, reach: 0.5 * torso, minRadius: 0.2 * torso, maxRadius: 0.7 * torso))
         }
         plateScale.add(plate)
         if plate != nil { report.framesWithPlate += 1 }
@@ -192,8 +192,8 @@ func analyze(_ input: URL, into outputDirectory: URL) async throws -> Report {
     return report
 }
 
-/// Greyscale copy of a BGRA frame, subsampled so the longer side is at most 640.
-private func greyImage(from buffer: CVPixelBuffer) -> GrayImage? {
+/// Colour copy of a BGRA frame, subsampled so the longer side is at most 640.
+private func colourImage(from buffer: CVPixelBuffer) -> RGBImage? {
     CVPixelBufferLockBaseAddress(buffer, .readOnly)
     defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
     guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
@@ -201,17 +201,18 @@ private func greyImage(from buffer: CVPixelBuffer) -> GrayImage? {
     let step = max(1, (max(width, height) + 639) / 640)
     let w = width / step, h = height / step
     guard w > 0, h > 0 else { return nil }
-    var pixels = [UInt8](repeating: 0, count: w * h)
+    var pixels = [UInt8](repeating: 0, count: w * h * 3)
     let bytes = base.assumingMemoryBound(to: UInt8.self)
     for y in 0..<h {
         let row = bytes + y * step * rowBytes
         for x in 0..<w {
             let p = row + x * step * 4
-            // BGRA order; integer luma.
-            pixels[y * w + x] = UInt8((Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77) >> 8)
+            // BGRA in, RGB out.
+            let o = (y * w + x) * 3
+            pixels[o] = p[2]; pixels[o + 1] = p[1]; pixels[o + 2] = p[0]
         }
     }
-    return GrayImage(width: w, height: h, pixels: pixels)
+    return RGBImage(width: w, height: h, pixels: pixels)
 }
 
 /// Copies `source` into `destination` and draws the skeleton and rep count on top.
